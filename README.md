@@ -19,6 +19,7 @@ Built with strict mathematical verification (put-call parity, finite-difference 
 | :--- | :--- | :--- |
 | [`black_scholes.py`](src/quant_lab/black_scholes.py) | Analytical European Call/Put pricing with continuous dividend yield $q$, full Greeks ($\Delta, \Gamma, \mathcal{V}, \Theta, \rho$), and Brent implied-volatility solver | Put-call parity ($< 10^{-11}$), central finite-difference $\Delta$ and $\Gamma$, IV inversion accuracy ($< 10^{-8}$) |
 | [`binomial.py`](src/quant_lab/binomial.py) | Cox-Ross-Rubinstein (CRR) recombining lattice supporting both **European** and **American** early-exercise options | Monotone convergence to BSM exact price as $N \to \infty$; American put $\ge$ European put early-exercise premium |
+| [`heston.py`](src/quant_lab/heston.py) | Heston (1993) stochastic volatility Monte Carlo pricer (Full-Truncation Euler + antithetic variates), Feller diagnostics, and BSM implied-volatility smile extraction | BSM limiting case ($\xi = 0, v_0 = \theta$), equity skew ($\rho < 0$), symmetric smile ($\rho = 0$), and put-call parity |
 | [`monte_carlo.py`](src/quant_lab/monte_carlo.py) | Exact log-space GBM path simulator and terminal European pricer with **antithetic variates** and 95% confidence intervals | Exact log-space transition (zero discretization bias); variance reduction & CI coverage against BSM |
 | [`portfolio.py`](src/quant_lab/portfolio.py) | Annualized return/volatility, Sharpe & Sortino ratios, maximum drawdown, historical VaR/CVaR, and long-only SLSQP minimum-variance optimization | Deterministic synthetic multi-asset generator; weight normalization ($\sum w_i = 1, w_i \ge 0$) & risk bounds |
 | [`timeseries.py`](src/quant_lab/timeseries.py) | Distributional moments, Jarque-Bera normality test, sample ACF, Ljung-Box $Q$ statistic, OLS $\text{AR}(1)$ estimation, and causal RiskMetrics EWMA volatility | Strict causality check (future shocks never alter prior volatility estimates); synthetic $\text{AR}(1)$ recovery |
@@ -33,6 +34,10 @@ Built with strict mathematical verification (put-call parity, finite-difference 
 $$C(S, K, T, r, q, \sigma) = S e^{-qT}\Phi(d_1) - K e^{-rT}\Phi(d_2)$$
 
 $$d_1 = \frac{\ln(S/K) + \left(r - q + \tfrac{1}{2}\sigma^2\right)T}{\sigma\sqrt{T}}, \qquad d_2 = d_1 - \sigma\sqrt{T}$$
+
+### Heston (1993) Stochastic Volatility SDE
+
+$$dS_t = (r - q) S_t\,dt + \sqrt{v_t}\,S_t\,dW_t^S, \qquad dv_t = \kappa(\theta - v_t)\,dt + \xi\sqrt{v_t}\,dW_t^v, \qquad dW_t^S dW_t^v = \rho\,dt$$
 
 ### Causal RiskMetrics EWMA Conditional Variance
 
@@ -52,6 +57,9 @@ Generated directly via `uv run python scripts/generate_figures.py`:
 
 ### 3. Antithetic Monte Carlo Variance Reduction & Causal EWMA Volatility
 ![Monte Carlo Variance Reduction and EWMA Volatility](docs/figures/mc_and_ewma_volatility.png)
+
+### 4. Heston Stochastic Volatility: Implied Volatility Skew & Smile
+![Heston Implied Volatility Smile](docs/figures/heston_iv_smile.png)
 
 ---
 
@@ -108,7 +116,7 @@ uv run --python 3.11 python scripts/generate_figures.py
 
 ## Roadmap
 
-- [ ] Heston stochastic volatility Monte Carlo pricer & implied volatility smile visualization
+- [x] Heston stochastic volatility Monte Carlo pricer & implied volatility smile visualization (#1)
 - [ ] GARCH(1,1) maximum likelihood estimation with Kupiec POF VaR backtesting
 - [ ] Crank-Nicolson finite-difference PDE solver for American options
 - [ ] Yield-curve bootstrapping (zero-coupon & forward rates)
