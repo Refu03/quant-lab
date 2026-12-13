@@ -22,6 +22,7 @@ Built with strict mathematical verification (put-call parity, finite-difference 
 | [`heston.py`](src/quant_lab/heston.py) | Heston (1993) stochastic volatility Monte Carlo pricer (Full-Truncation Euler + antithetic variates), Feller diagnostics, and BSM implied-volatility smile extraction | BSM limiting case ($\xi = 0, v_0 = \theta$), equity skew ($\rho < 0$), symmetric smile ($\rho = 0$), and put-call parity |
 | [`monte_carlo.py`](src/quant_lab/monte_carlo.py) | Exact log-space GBM path simulator and terminal European pricer with **antithetic variates** and 95% confidence intervals | Exact log-space transition (zero discretization bias); variance reduction & CI coverage against BSM |
 | [`portfolio.py`](src/quant_lab/portfolio.py) | Annualized return/volatility, Sharpe & Sortino ratios, maximum drawdown, historical VaR/CVaR, and long-only SLSQP minimum-variance optimization | Deterministic synthetic multi-asset generator; weight normalization ($\sum w_i = 1, w_i \ge 0$) & risk bounds |
+| [`garch.py`](src/quant_lab/garch.py) | Stationary $\text{GARCH}(1,1)$ Gaussian QML estimation (SLSQP), strictly causal variance filtering, Kupiec (1995) POF likelihood-ratio test, and out-of-sample parametric VaR backtesting | Synthetic parameter/persistence recovery, zero look-ahead causality check, Kupiec calibrated vs. miscalibrated detection |
 | [`timeseries.py`](src/quant_lab/timeseries.py) | Distributional moments, Jarque-Bera normality test, sample ACF, Ljung-Box $Q$ statistic, OLS $\text{AR}(1)$ estimation, and causal RiskMetrics EWMA volatility | Strict causality check (future shocks never alter prior volatility estimates); synthetic $\text{AR}(1)$ recovery |
 | [`visualization.py`](src/quant_lab/visualization.py) | Headless Matplotlib (`Agg`) financial charts with explicit parameters, units, and seed attribution | Reproducible PNG generation via `scripts/generate_figures.py` |
 
@@ -38,6 +39,10 @@ $$d_1 = \frac{\ln(S/K) + \left(r - q + \tfrac{1}{2}\sigma^2\right)T}{\sigma\sqrt
 ### Heston (1993) Stochastic Volatility SDE
 
 $$dS_t = (r - q) S_t\,dt + \sqrt{v_t}\,S_t\,dW_t^S, \qquad dv_t = \kappa(\theta - v_t)\,dt + \xi\sqrt{v_t}\,dW_t^v, \qquad dW_t^S dW_t^v = \rho\,dt$$
+
+### $\text{GARCH}(1,1)$ Conditional Variance & Kupiec POF Test
+
+$$\sigma_t^2 = \omega + \alpha \varepsilon_{t-1}^2 + \beta \sigma_{t-1}^2 \quad (\omega > 0,\ \alpha + \beta < 1), \qquad LR_{\text{POF}} = -2 \ln \frac{(1-p)^{N-x}p^x}{(1-\hat{p})^{N-x}\hat{p}^x} \sim \chi^2_1$$
 
 ### Causal RiskMetrics EWMA Conditional Variance
 
@@ -60,6 +65,9 @@ Generated directly via `uv run python scripts/generate_figures.py`:
 
 ### 4. Heston Stochastic Volatility: Implied Volatility Skew & Smile
 ![Heston Implied Volatility Smile](docs/figures/heston_iv_smile.png)
+
+### 5. Out-of-Sample GARCH(1,1) Volatility & 95% VaR Kupiec Backtest
+![GARCH(1,1) Volatility and Kupiec VaR Backtest](docs/figures/garch_var_backtest.png)
 
 ---
 
@@ -117,7 +125,7 @@ uv run --python 3.11 python scripts/generate_figures.py
 ## Roadmap
 
 - [x] Heston stochastic volatility Monte Carlo pricer & implied volatility smile visualization (#1)
-- [ ] GARCH(1,1) maximum likelihood estimation with Kupiec POF VaR backtesting
+- [x] GARCH(1,1) maximum likelihood estimation with Kupiec POF VaR backtesting (#2)
 - [ ] Crank-Nicolson finite-difference PDE solver for American options
 - [ ] Yield-curve bootstrapping (zero-coupon & forward rates)
 
