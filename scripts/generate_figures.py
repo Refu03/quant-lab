@@ -11,6 +11,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from quant_lab.black_scholes import bsm_price_and_greeks
+from quant_lab.garch import backtest_garch_var, filter_garch11_variance, simulate_garch11
 from quant_lab.heston import HestonParams, heston_implied_vol_smile
 from quant_lab.monte_carlo import price_european_mc
 from quant_lab.timeseries import ewma_volatility
@@ -191,13 +192,92 @@ def generate_heston_smile_figure(output_path: Path) -> Path:
     return output_path
 
 
+def generate_garch_var_figure(output_path: Path) -> Path:
+    """Plot out-of-sample GARCH(1,1) vs EWMA volatility and 95% VaR exceedances."""
+    returns, true_sigma = simulate_garch11(
+        n_obs=1200, omega=1.5e-6, alpha=0.08, beta=0.90, seed=7
+    )
+    bt = backtest_garch_var(returns, confidence_level=0.95, train_fraction=0.5)
+    split = 600
+    test_ret = returns[split:]
+    test_days = np.arange(test_ret.size)
+
+    # Causal GARCH vs EWMA annualized vol on test slice
+    init_var = float(np.var(returns[:split] - bt.fit.mean, ddof=1))
+    garch_var_full = filter_garch11_variance(
+        returns - bt.fit.mean, bt.fit.omega, bt.fit.alpha, bt.fit.beta, init_var
+    )
+    garch_vol = np.sqrt(garch_var_full[split:] * 252.0) * 100.0
+    ewma_vol = ewma_volatility(returns, decay=0.94, periods_per_year=252)[split:] * 100.0
+    true_vol = true_sigma[split:] * np.sqrt(252.0) * 100.0
+
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10.5, 6.4), dpi=150, sharex=True)
+
+    ax1.plot(test_days, true_vol, color="gray", alpha=0.55, linewidth=1.2, label="True Latent Vol")
+    ax1.plot(test_days, garch_vol, color="#1f77b4", linewidth=1.6, label="GARCH(1,1) QML Vol")
+    ax1.plot(
+        test_days, ewma_vol, color="#ff7f0e", linewidth=1.3, linestyle="--", label="EWMA (λ=0.94)"
+    )
+    ax1.set_title("Out-of-Sample Conditional Volatility: GARCH(1,1) vs. RiskMetrics EWMA")
+    ax1.set_ylabel("Annualized Volatility (%)")
+    ax1.legend(loc="upper right")
+    ax1.grid(True, alpha=0.3)
+
+    ax2.plot(
+        test_days,
+        test_ret * 100.0,
+        color="#4a5568",
+        linewidth=0.9,
+        alpha=0.75,
+        label="Daily Return",
+    )
+    ax2.plot(
+        test_days,
+        -bt.var_series * 100.0,
+        color="#d62728",
+        linewidth=1.6,
+        label="95% GARCH VaR Bound",
+    )
+    breach_idx = np.where(bt.exceedances)[0]
+    ax2.scatter(
+        breach_idx,
+        test_ret[breach_idx] * 100.0,
+        color="#d62728",
+        s=24,
+        zorder=5,
+        label=f"VaR Breaches ({bt.kupiec.n_exceedances}/{bt.kupiec.n_obs} = "
+        f"{bt.kupiec.observed_rate:.1%})",
+    )
+    ax2.set_title(
+        f"Out-of-Sample 95% VaR Backtest — Kupiec POF LR={bt.kupiec.lr_stat:.3f}, "
+        f"p={bt.kupiec.p_value:.3f}"
+    )
+    ax2.set_xlabel("Out-of-Sample Trading Day (t)")
+    ax2.set_ylabel("Daily Return / VaR (%)")
+    ax2.legend(loc="lower left")
+    ax2.grid(True, alpha=0.3)
+
+    fig.text(
+        0.01,
+        0.01,
+        f"Fit on first 600 obs: α={bt.fit.alpha:.3f}, β={bt.fit.beta:.3f}, "
+        f"persistence={bt.fit.persistence:.3f} (synthetic GARCH seed=7). Educational only.",
+        fontsize=8,
+    )
+    fig.tight_layout(rect=(0, 0.03, 1, 1))
+    fig.savefig(output_path)
+    plt.close(fig)
+    return output_path
+
+
 def main() -> None:
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     p1 = plot_binomial_convergence(FIGURES_DIR / "crr_bsm_convergence.png")
     p2 = generate_bsm_greeks_figure(FIGURES_DIR / "bsm_greeks_profile.png")
     p3 = generate_mc_and_ewma_figure(FIGURES_DIR / "mc_and_ewma_volatility.png")
     p4 = generate_heston_smile_figure(FIGURES_DIR / "heston_iv_smile.png")
-    for p in (p1, p2, p3, p4):
+    p5 = generate_garch_var_figure(FIGURES_DIR / "garch_var_backtest.png")
+    for p in (p1, p2, p3, p4, p5):
         print(f"Generated: {p}")
 
 
