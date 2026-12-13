@@ -11,6 +11,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from quant_lab.black_scholes import bsm_price_and_greeks
+from quant_lab.heston import HestonParams, heston_implied_vol_smile
 from quant_lab.monte_carlo import price_european_mc
 from quant_lab.timeseries import ewma_volatility
 from quant_lab.visualization import plot_binomial_convergence
@@ -140,12 +141,63 @@ def generate_mc_and_ewma_figure(output_path: Path) -> Path:
     return output_path
 
 
+def generate_heston_smile_figure(output_path: Path) -> Path:
+    """Plot Heston-implied BSM volatility skew (rho < 0) vs symmetric smile (rho = 0)."""
+    spot, maturity, rate = 100.0, 1.0, 0.05
+    strikes = np.linspace(75.0, 125.0, 11)
+
+    skew_params = HestonParams(v0=0.04, kappa=2.0, theta=0.04, xi=0.45, rho=-0.75)
+    sym_params = HestonParams(v0=0.04, kappa=2.0, theta=0.04, xi=0.55, rho=0.0)
+
+    skew_pts = heston_implied_vol_smile(
+        spot, strikes, maturity, rate, skew_params, n_paths=50_000, n_steps=100, seed=42
+    )
+    sym_pts = heston_implied_vol_smile(
+        spot, strikes, maturity, rate, sym_params, n_paths=50_000, n_steps=100, seed=42
+    )
+
+    fig, ax = plt.subplots(figsize=(8.8, 4.8), dpi=150)
+    ax.plot(
+        [p.moneyness for p in skew_pts],
+        [p.implied_vol * 100.0 for p in skew_pts],
+        marker="o",
+        linewidth=1.9,
+        label="Heston Equity Skew (ρ = -0.75, ξ = 0.45)",
+    )
+    ax.plot(
+        [p.moneyness for p in sym_pts],
+        [p.implied_vol * 100.0 for p in sym_pts],
+        marker="s",
+        linewidth=1.9,
+        linestyle="--",
+        label="Heston Symmetric Smile (ρ = 0.00, ξ = 0.55)",
+    )
+    ax.axhline(20.0, color="gray", linestyle=":", linewidth=1.4, label="Flat BSM Baseline (20.0%)")
+    ax.set_title("Heston (1993) Stochastic Volatility: Implied Volatility Skew & Smile")
+    ax.set_xlabel("Moneyness (K / S)")
+    ax.set_ylabel("BSM Implied Volatility (%)")
+    ax.legend()
+    ax.grid(True, alpha=0.3)
+    fig.text(
+        0.01,
+        0.01,
+        "Full-Truncation Euler MC (50,000 antithetic paths, 100 steps, seed=42; S=100, T=1y, "
+        "v0=theta=0.04, kappa=2.0). Educational only.",
+        fontsize=8,
+    )
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.savefig(output_path)
+    plt.close(fig)
+    return output_path
+
+
 def main() -> None:
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     p1 = plot_binomial_convergence(FIGURES_DIR / "crr_bsm_convergence.png")
     p2 = generate_bsm_greeks_figure(FIGURES_DIR / "bsm_greeks_profile.png")
     p3 = generate_mc_and_ewma_figure(FIGURES_DIR / "mc_and_ewma_volatility.png")
-    for p in (p1, p2, p3):
+    p4 = generate_heston_smile_figure(FIGURES_DIR / "heston_iv_smile.png")
+    for p in (p1, p2, p3, p4):
         print(f"Generated: {p}")
 
 
