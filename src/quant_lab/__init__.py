@@ -25,6 +25,7 @@ from .heston import (
     simulate_heston_terminal_spot,
 )
 from .monte_carlo import MonteCarloResult, price_european_mc, simulate_gbm_paths
+from .pde import PDEResult, price_option_crank_nicolson
 from .portfolio import (
     PortfolioMetrics,
     analyze_portfolio_returns,
@@ -50,6 +51,7 @@ __all__ = [
     "HestonParams",
     "KupiecTestResult",
     "MonteCarloResult",
+    "PDEResult",
     "PortfolioMetrics",
     "SmilePoint",
     "TimeSeriesDiagnostics",
@@ -71,6 +73,7 @@ __all__ = [
     "minimum_variance_weights",
     "price_european_heston_mc",
     "price_european_mc",
+    "price_option_crank_nicolson",
     "simulate_garch11",
     "simulate_gbm_paths",
     "simulate_heston_terminal_spot",

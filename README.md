@@ -21,6 +21,7 @@ Built with strict mathematical verification (put-call parity, finite-difference 
 | [`binomial.py`](src/quant_lab/binomial.py) | Cox-Ross-Rubinstein (CRR) recombining lattice supporting both **European** and **American** early-exercise options | Monotone convergence to BSM exact price as $N \to \infty$; American put $\ge$ European put early-exercise premium |
 | [`heston.py`](src/quant_lab/heston.py) | Heston (1993) stochastic volatility Monte Carlo pricer (Full-Truncation Euler + antithetic variates), Feller diagnostics, and BSM implied-volatility smile extraction | BSM limiting case ($\xi = 0, v_0 = \theta$), equity skew ($\rho < 0$), symmetric smile ($\rho = 0$), and put-call parity |
 | [`monte_carlo.py`](src/quant_lab/monte_carlo.py) | Exact log-space GBM path simulator and terminal European pricer with **antithetic variates** and 95% confidence intervals | Exact log-space transition (zero discretization bias); variance reduction & CI coverage against BSM |
+| [`pde.py`](src/quant_lab/pde.py) | Rannacher-smoothed Crank-Nicolson finite-difference PDE solver in log-spot space (tridiagonal banded LU for European; Projected SOR free-boundary solver for American) | Second-order $O(\Delta x^2)$ BSM convergence, spatial $\Delta/\Gamma$ accuracy, CRR($N=600$) American put agreement, and dividend early-exercise premium |
 | [`portfolio.py`](src/quant_lab/portfolio.py) | Annualized return/volatility, Sharpe & Sortino ratios, maximum drawdown, historical VaR/CVaR, and long-only SLSQP minimum-variance optimization | Deterministic synthetic multi-asset generator; weight normalization ($\sum w_i = 1, w_i \ge 0$) & risk bounds |
 | [`garch.py`](src/quant_lab/garch.py) | Stationary $\text{GARCH}(1,1)$ Gaussian QML estimation (SLSQP), strictly causal variance filtering, Kupiec (1995) POF likelihood-ratio test, and out-of-sample parametric VaR backtesting | Synthetic parameter/persistence recovery, zero look-ahead causality check, Kupiec calibrated vs. miscalibrated detection |
 | [`timeseries.py`](src/quant_lab/timeseries.py) | Distributional moments, Jarque-Bera normality test, sample ACF, Ljung-Box $Q$ statistic, OLS $\text{AR}(1)$ estimation, and causal RiskMetrics EWMA volatility | Strict causality check (future shocks never alter prior volatility estimates); synthetic $\text{AR}(1)$ recovery |
@@ -35,6 +36,10 @@ Built with strict mathematical verification (put-call parity, finite-difference 
 $$C(S, K, T, r, q, \sigma) = S e^{-qT}\Phi(d_1) - K e^{-rT}\Phi(d_2)$$
 
 $$d_1 = \frac{\ln(S/K) + \left(r - q + \tfrac{1}{2}\sigma^2\right)T}{\sigma\sqrt{T}}, \qquad d_2 = d_1 - \sigma\sqrt{T}$$
+
+### Black-Scholes PDE in Log-Spot Space ($x = \ln S,\ \tau = T - t$)
+
+$$\frac{\partial V}{\partial \tau} = \frac{1}{2}\sigma^2 \frac{\partial^2 V}{\partial x^2} + \left(r - q - \tfrac{1}{2}\sigma^2\right)\frac{\partial V}{\partial x} - r V, \qquad V(x, \tau) \ge \text{payoff}(e^x)\ \text{(American PSOR)}$$
 
 ### Heston (1993) Stochastic Volatility SDE
 
@@ -68,6 +73,9 @@ Generated directly via `uv run python scripts/generate_figures.py`:
 
 ### 5. Out-of-Sample GARCH(1,1) Volatility & 95% VaR Kupiec Backtest
 ![GARCH(1,1) Volatility and Kupiec VaR Backtest](docs/figures/garch_var_backtest.png)
+
+### 6. Crank-Nicolson PDE Convergence & American Put Early-Exercise Premium
+![Crank-Nicolson PDE Convergence and American Put](docs/figures/crank_nicolson_pde.png)
 
 ---
 
@@ -126,7 +134,7 @@ uv run --python 3.11 python scripts/generate_figures.py
 
 - [x] Heston stochastic volatility Monte Carlo pricer & implied volatility smile visualization (#1)
 - [x] GARCH(1,1) maximum likelihood estimation with Kupiec POF VaR backtesting (#2)
-- [ ] Crank-Nicolson finite-difference PDE solver for American options
+- [x] Crank-Nicolson finite-difference PDE solver for European & American options (#3)
 - [ ] Yield-curve bootstrapping (zero-coupon & forward rates)
 
 ---
