@@ -14,6 +14,7 @@ from quant_lab.black_scholes import bsm_price_and_greeks
 from quant_lab.garch import backtest_garch_var, filter_garch11_variance, simulate_garch11
 from quant_lab.heston import HestonParams, heston_implied_vol_smile
 from quant_lab.monte_carlo import price_european_mc
+from quant_lab.pde import price_option_crank_nicolson
 from quant_lab.timeseries import ewma_volatility
 from quant_lab.visualization import plot_binomial_convergence
 
@@ -270,6 +271,87 @@ def generate_garch_var_figure(output_path: Path) -> Path:
     return output_path
 
 
+def generate_crank_nicolson_figure(output_path: Path) -> Path:
+    """Plot Crank-Nicolson O(dx^2) grid convergence and American vs European put premium."""
+    spot, strike, maturity, rate, vol = 100.0, 100.0, 1.0, 0.05, 0.20
+    exact_call = bsm_price_and_greeks(spot, strike, maturity, rate, vol, "call").price
+    grid_sizes = [40, 80, 160, 320]
+    errors = [
+        abs(
+            price_option_crank_nicolson(
+                spot, strike, maturity, rate, vol, "call", "european", n_space=n, n_time=n
+            ).price
+            - exact_call
+        )
+        for n in grid_sizes
+    ]
+
+    am_res = price_option_crank_nicolson(
+        spot=100.0,
+        strike=105.0,
+        maturity=1.0,
+        rate=0.06,
+        volatility=0.25,
+        option_type="put",
+        exercise_style="american",
+        n_space=200,
+        n_time=160,
+    )
+    eu_res = price_option_crank_nicolson(
+        spot=100.0,
+        strike=105.0,
+        maturity=1.0,
+        rate=0.06,
+        volatility=0.25,
+        option_type="put",
+        exercise_style="european",
+        n_space=200,
+        n_time=160,
+    )
+    mask = (am_res.spot_grid >= 60.0) & (am_res.spot_grid <= 140.0)
+    s_plot = am_res.spot_grid[mask]
+    am_vals = am_res.value_grid[mask]
+    eu_vals = eu_res.value_grid[mask]
+    intrinsic = np.maximum(105.0 - s_plot, 0.0)
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.5), dpi=150)
+
+    ax1.loglog(grid_sizes, errors, marker="o", linewidth=1.9, label="Crank-Nicolson |Error|")
+    ref_line = errors[0] * (grid_sizes[0] / np.array(grid_sizes, dtype=np.float64)) ** 2
+    ax1.loglog(grid_sizes, ref_line, linestyle="--", color="gray", label="O(1/N²) Reference")
+    ax1.set_title("Crank-Nicolson PDE Convergence vs. BSM")
+    ax1.set_xlabel("Grid Resolution (M = N, log scale)")
+    ax1.set_ylabel("Absolute Pricing Error (log scale)")
+    ax1.legend()
+    ax1.grid(True, which="both", alpha=0.3)
+
+    ax2.plot(s_plot, am_vals, linewidth=2.0, label="American Put (PSOR PDE)")
+    ax2.plot(s_plot, eu_vals, linewidth=1.7, linestyle="--", label="European Put (CN PDE)")
+    ax2.plot(
+        s_plot, intrinsic, linewidth=1.2, linestyle=":", color="gray", label="Intrinsic Payoff"
+    )
+    ax2.fill_between(
+        s_plot, eu_vals, am_vals, alpha=0.18, color="#1f77b4", label="Early-Exercise Premium"
+    )
+    ax2.set_title("American vs. European Put Valuation (K=105, r=6%, σ=25%)")
+    ax2.set_xlabel("Spot Price S")
+    ax2.set_ylabel("Option Value (currency units)")
+    ax2.legend()
+    ax2.grid(True, alpha=0.3)
+
+    fig.text(
+        0.01,
+        0.01,
+        "Rannacher-smoothed Crank-Nicolson log-spot PDE solver (banded LU + PSOR free boundary). "
+        "Educational model only.",
+        fontsize=8,
+    )
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    fig.savefig(output_path)
+    plt.close(fig)
+    return output_path
+
+
 def main() -> None:
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     p1 = plot_binomial_convergence(FIGURES_DIR / "crr_bsm_convergence.png")
@@ -277,7 +359,8 @@ def main() -> None:
     p3 = generate_mc_and_ewma_figure(FIGURES_DIR / "mc_and_ewma_volatility.png")
     p4 = generate_heston_smile_figure(FIGURES_DIR / "heston_iv_smile.png")
     p5 = generate_garch_var_figure(FIGURES_DIR / "garch_var_backtest.png")
-    for p in (p1, p2, p3, p4, p5):
+    p6 = generate_crank_nicolson_figure(FIGURES_DIR / "crank_nicolson_pde.png")
+    for p in (p1, p2, p3, p4, p5, p6):
         print(f"Generated: {p}")
 
 
